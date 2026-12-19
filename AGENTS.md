@@ -73,14 +73,17 @@ EffectCraft is an open-source, Rust-native motion-graphics and compositing app (
 - Progress docs: [`ROADMAP.md`](ROADMAP.md), [`docs/gaps.md`](docs/gaps.md) (ranked work list), [`docs/target-app-parity.md`](docs/target-app-parity.md). Other docs: [`CONTRIBUTING.md`](CONTRIBUTING.md), [`docs/testing.md`](docs/testing.md), [`docs/agents.md`](docs/agents.md) (driving the app over MCP and the control channel), [`docs/control-protocol.md`](docs/control-protocol.md), [`docs/contributors.md`](docs/contributors.md).
 
 ### Checks
-For the crates you changed: `cargo fmt`, `cargo clippy -p <crate> --all-targets`, `cargo test -p <crate>`, or `cargo xtask ci --affected` (the gates scoped to the crates a change can affect). Full `cargo xtask ci`: fmt, clippy, tests, pdf-deps, lock-patches, layers, assets, wasm.
+For the crates you changed: `cargo fmt`, `cargo clippy -p <crate> --all-targets`, `cargo test -p <crate>`, or `cargo xtask ci --affected` (the gates scoped to the crates a change can affect). Full `cargo xtask ci`: audio backend, fmt, clippy, tests, pdf-deps, lock-patches, layers, budget file, assets, test-binaries, wasm.
+Run `cargo xtask ci --affected` before the first push: every push reruns the CI gate. A cold test build takes 5-10 minutes, so run builds and tests in the background and scoped to the crates you changed; leave the full workspace run to CI.
+A pull request titled `fix(`, `fix:` or `fix!:`, or labelled `bug`, also runs red-check in CI: "not proven" fails the gate, and a maintainer can add `red-check-exempt` ([`docs/testing.md`](docs/testing.md#a-bug-fixs-test-fails-without-the-fix)).
+A craft-libs `rev` move is its own PR, opened before the change that needs it; before pushing it, run `cargo xtask pdf-deps`, `cargo xtask lock-patches` and `cargo check --workspace`.
 
 ### Paths and conventions
 - `unsafe`: none in the workspace, which sets `unsafe_code = "forbid"`. The example plug-in in `examples/plugins/` is outside the workspace and uses `unsafe` for the WebAssembly host calls.
 - Attribution: each asset `X` has a sidecar `X.attribution` (asset, title, author, source, license, license-file, added, notes), and a line in [`ATTRIBUTION.md`](ATTRIBUTION.md); `cargo xtask assets` checks both. Code-drawn assets (`crates/ui-egui/src/icons.rs`, `crates/engine/src/home/demo.rs`, `crates/effects`) are listed there too. The ArtCraft marks in `docs/brand/` use `LicenseRef-ArtCraft-Trademark` under `docs/brand/LICENSE-brand.txt`.
 - Large real-file corpora: [storytold/photocraft-corpus](https://github.com/storytold/photocraft-corpus), fetched pinned and sha256-verified.
 - Run: `cargo run -p effectcraft -- --control 9877` (JSON lines, `docs/control-protocol.md`); the headless `snapshot` example renders a frame.
-- Community links (Help menu, About, header Discord button): https://discord.gg/artcraft, https://getartcraft.com, https://getartcraft.com/apps/effectcraft, https://github.com/storytold/effectcraft.
+- Community links (Help menu, About, header Nation button): https://www.aetherionnnation.com, https://www.aetherionnnation.com/atelier, https://www.aetherionnnation.com/atelier/prism, https://github.com/Aetherion-Nation-Builders/atelier-prism (`crates/engine/src/home/links.rs`; the brand layer is `docs/brand.md`).
 - About-window credits: `contributors/people.toml`; `contributors/contributors.json` is generated. See `docs/contributors.md`.
 - `plan/` is an optional gitignored notebook (`plan/aftereffects/` may hold reference notes).
 - Some workflow files still run their own jobs.

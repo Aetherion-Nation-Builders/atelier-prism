@@ -42,6 +42,11 @@ and licence texts are in [`NOTICE`](NOTICE).
 | `assets/app-icon/effectcraft-macos-512.png` | Atelier Prism contributors | Original work: Atelier Prism runtime Dock icon (macOS) (the hidden sun behind a cut crystal, drawn as SVG for Atelier Prism) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/effectcraft-small.svg` | Atelier Prism contributors | Original work: Atelier Prism app icon, light vector (the hidden sun behind a cut crystal, drawn as SVG for Atelier Prism) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/effectcraft.icns` | Atelier Prism contributors | Original work: Atelier Prism macOS app icon (the hidden sun behind a cut crystal, drawn as SVG for Atelier Prism) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
+| `assets/app-icon/effectcraft-nightly.png` | Atelier Prism contributors | Original work: Nightly derivative of the Atelier Prism app icon (256 px, colours deepened) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
+| `assets/app-icon/effectcraft-nightly-1024.png` | Atelier Prism contributors | Original work: Nightly derivative of the Atelier Prism app icon (padded macOS 1024 px, colours deepened) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
+| `assets/app-icon/effectcraft-nightly-macos-512.png` | Atelier Prism contributors | Original work: Nightly derivative of the Atelier Prism app icon (padded macOS 512 px, colours deepened) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
+| `assets/app-icon/effectcraft-nightly.ico` | Atelier Prism contributors | Original work: Nightly derivative of the Atelier Prism app icon (Windows 16-256 px, colours deepened) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
+| `assets/app-icon/effectcraft-nightly.icns` | Atelier Prism contributors | Original work: Nightly derivative of the Atelier Prism app icon (macOS bundle, colours deepened) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/effectcraft.ico` | Atelier Prism contributors | Original work: Atelier Prism Windows app icon (the hidden sun behind a cut crystal, drawn as SVG for Atelier Prism) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/effectcraft.svg` | Atelier Prism contributors | Original work: Atelier Prism app icon, master vector (the hidden sun behind a cut crystal, drawn as SVG for Atelier Prism) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/hicolor/128x128/apps/ai.storyteller.effectcraft.png` | Atelier Prism contributors | Original work: Atelier Prism app icon, Linux hicolor 128x128 (the hidden sun behind a cut crystal, drawn as SVG for Atelier Prism) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
@@ -154,3 +159,11 @@ brand files.
 |---|---|---|---|
 | `crates/media/tests/fixtures/pce61-ffmpeg.aac-fixture` | Dylan M. Taylor | Original sine waves; reproducible recipe in `crates/media/tests/fixtures/README.md` | MIT OR Apache-2.0 |
 | `crates/media/tests/fixtures/monochrome-av1.mkv` | Terra854 | Original grayscale ramps from `crates/media/tests/fixtures/generate-monochrome-av1.sh` | MIT OR Apache-2.0 |
+
+## Audio output
+
+Every desktop build uses [Storytold’s CPAL 0.18.2 fork](https://github.com/storytold/cpal/tree/46a1628163deed5c3304e042897cf061df6e6ab1) (Apache-2.0) for audio output. Only the FreeBSD build also uses the [pulseaudio 0.3.2 client](https://crates.io/crates/pulseaudio/0.3.2) (MIT), which the fork's FreeBSD backend needs. The licences of both are in `NOTICE`.
+
+## JPEG encoding
+
+FilmCraft's still reader, which EffectCraft builds in, uses craft-libs' `craft-image-codecs`, which builds in [jpeg-encoder 0.7.1](https://crates.io/crates/jpeg-encoder/0.7.1) ((MIT OR Apache-2.0) AND IJG), unmodified. Its IJG-derived parts are based in part on the work of the Independent JPEG Group; the licence texts are in `NOTICE`.

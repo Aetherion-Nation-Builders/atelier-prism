@@ -29,6 +29,9 @@ default shortcut preset's name, environment variables
 | Menu translations | rows in `crates/ui-egui/src/i18n.rs` (six languages) |
 | Panel translations | rows in `crates/ui-egui/src/i18n/ui.rs` (four languages) |
 | English UI strings | literal `"Atelier Prism"` in `crates/ui-egui/src` and `apps/` |
+| Window title, About name (stable and Nightly) | `crates/ui-egui/src/channel.rs` (`name_for`); the eframe storage name in `apps/effectcraft/src/main.rs` stays upstream's |
+| Name in the framework's dialogs (updates) | `crates/ui-egui/src/framework.rs` (`AppInfo.name`; the id stays `effectcraft`) |
+| Nightly icons | `assets/app-icon/effectcraft-nightly*` (our icon, deepened; `nightly-provenance.json`) |
 | Header button, Atelier mark | `crates/ui-egui/src/header.rs` (`paint_logo` draws `assets/brand/atelier-mark.png`) |
 | About, Home | `crates/ui-egui/src/panels/dialogs.rs`, `panels/home.rs` |
 | MCP | `crates/automation/src/server.rs` |

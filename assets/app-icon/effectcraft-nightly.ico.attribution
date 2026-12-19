@@ -1,0 +1,8 @@
+asset:        effectcraft-nightly.ico
+title:        Atelier Prism Nightly Windows app icon, 16-256 px
+author:       Atelier Prism contributors (Aetherion Nation)
+source:       original work
+license:      MIT OR Apache-2.0
+license-file: assets/app-icon/LICENSE.txt
+added:        2026-12-18 by Claude (agent) for King OG (Nightly derivative of the Atelier Prism icon)
+notes:        Derived from assets/app-icon/hicolor/256x256/apps/ai.storyteller.effectcraft.png (the Atelier Prism icon) by scaling every RGB value to 55 % with alpha unchanged, written with Pillow (assets/app-icon/nightly-provenance.json). Replaces EffectCraft's Nightly icons, which recolour its unicorn icon.
