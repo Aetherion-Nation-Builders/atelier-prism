@@ -15,3 +15,8 @@ web favicon (`apps/effectcraft-web/web/favicon.svg`) is a copy of it.
 
 **Regenerating:** `packaging/icons.sh` (needs resvg; iconutil on macOS for the `.icns`). The committed
 renders were made from the same SVG with cairosvg and Pillow.
+
+**Nightly:** `effectcraft-nightly.png` (256 px), `effectcraft-nightly-1024.png`,
+`effectcraft-nightly-macos-512.png`, `effectcraft-nightly.ico` and `effectcraft-nightly.icns` are the
+same icon, deepened (every colour scaled to 55 %, alpha unchanged), for upstream's Nightly channel
+code, which builds them in. Hashes and the recipe are in [`nightly-provenance.json`](nightly-provenance.json).

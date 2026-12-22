@@ -1,0 +1,34 @@
+{
+  "title": "Atelier Prism nightly icons",
+  "author": "Atelier Prism contributors (Aetherion Nation)",
+  "license": "MIT OR Apache-2.0",
+  "inputs": [
+    {
+      "path": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.effectcraft.png",
+      "sha256": "8b2c3c1b67261a2a7402ecb96f92de2adc84e5edee2060bf809c0b21c1a02bfd",
+      "purpose": "Windows/Linux native 256 master"
+    },
+    {
+      "path": "assets/app-icon/effectcraft-1024.png",
+      "sha256": "24fc73a200042c6ca6fba45ffef169f654cc74a32e84d23be94d7c099f56bd78",
+      "purpose": "padded Mac 1024 master"
+    },
+    {
+      "path": "assets/app-icon/effectcraft-macos-512.png",
+      "sha256": "9d4d9e10cce33b73a411dd745f3cd4587768256abe1994f5404675531a603935",
+      "purpose": "padded Mac 512 master (runtime Dock icon)"
+    }
+  ],
+  "method": {
+    "kind": "original code-generated derivative of the Atelier Prism icon",
+    "transform": "Every RGB value scaled to 55 % (rounded), alpha unchanged. The ICO (16-256 px) is scaled from the 256 master and the ICNS from the 1024 master by Pillow. No badge or letter.",
+    "generator": "Pillow 13 (Image.point, ICO and ICNS writers)"
+  },
+  "outputs": {
+    "assets/app-icon/effectcraft-nightly.png": "a476bc4376a2bac887efcf97c0484738beb652bbe7dabea020e302f5208a239e",
+    "assets/app-icon/effectcraft-nightly-1024.png": "82241424d049c0223a5f25e457d91c49a7520f8820f93e2a556ef6ab91606db4",
+    "assets/app-icon/effectcraft-nightly-macos-512.png": "cdf0c951100379658c46019c18c2ff9efc1e7e0ec432092fe00ae45ec918d4ea",
+    "assets/app-icon/effectcraft-nightly.ico": "9191231e32458eec0c105c25276e45b6b7903292592aedf433bb30646be98268",
+    "assets/app-icon/effectcraft-nightly.icns": "035878d042edf357a39123fb4fdbeb59a7ed6c0ed999331e6f3c4eb960890fa4"
+  }
+}
