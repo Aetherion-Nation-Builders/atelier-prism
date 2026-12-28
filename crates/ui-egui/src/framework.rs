@@ -12,7 +12,7 @@
 use std::sync::{Arc, OnceLock};
 
 use craft_host::target::ShellInfo;
-use craft_host::{AppInfo, Host};
+use craft_host::{AppIconSource, AppInfo, Host};
 use craft_keymap::Overrides;
 use craft_ui::fonts::{I18nScripts, SystemFonts, UiFonts};
 use craft_ui::runtime::commands::{CommandInput, CommandSet as _, NavCommand, QuitCommand};
@@ -65,7 +65,7 @@ pub fn install_headless(ctx: &egui::Context) {
 pub(crate) fn host() -> Arc<Host> {
     Arc::new(
         Host::builder(AppInfo { id: "effectcraft", name: "Atelier Prism", version: env!("CARGO_PKG_VERSION") })
-            .icon_png(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.effectcraft.png"))
+            .app_icon(AppIconSource::new(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.effectcraft.png")))
             .build(),
     )
 }
@@ -129,7 +129,10 @@ fn clipboard_events(output: &FrameOutput) -> Vec<egui::Event> {
         .filter_map(|fired| match fired.command.id.as_str() {
             id if id == EditCommands::Copy.id() => Some(egui::Event::Copy),
             id if id == EditCommands::Cut.id() => Some(egui::Event::Cut),
-            id if id == EditCommands::Paste.id() => fired.pasted.as_ref()?.text.as_ref().map(|text| egui::Event::Paste(text.to_string())),
+            id if id == EditCommands::Paste.id() => {
+                let pasted = fired.pasted.as_ref()?;
+                pasted.text.as_ref().map(|text| egui::Event::Paste(text.to_string())).or_else(|| pasted.image.clone().map(egui::Event::PasteImage))
+            }
             _ => None,
         })
         .collect()
@@ -227,5 +230,15 @@ mod tests {
         let ctx = egui::Context::default();
         app.frame_input(&ctx, output);
         assert_eq!(app.forwarded.clips, [egui::Event::Copy, egui::Event::Paste("x".into())]);
+        let bitmap = Arc::new(egui::ColorImage::filled([1, 1], egui::Color32::WHITE));
+        let mut output = FrameOutput::default();
+        let mut paste = fired("edit.paste", None);
+        let mut content = ClipContent::default();
+        content.image = Some(bitmap.clone());
+        paste.pasted = Some(content);
+        output.fired.push(paste);
+        app.forwarded.clips.clear();
+        app.frame_input(&ctx, output);
+        assert_eq!(app.forwarded.clips, [egui::Event::PasteImage(bitmap)]);
     }
 }

@@ -126,7 +126,8 @@ const USAGE: &str = "usage: effectcraft-cli <info|commands|exec|run|props|get|se
          [--keyint FRAMES] [--webm-codec vp9|av1] [--audio-bitrate KBPS] [--opus-app audio|voice]
          [--exr-compression C] [--exr-depth half|float] [--allow-missing] | --queue
                                            (formats h264|hevc|av1|prores|webm|png|jpeg|tiff|exr|tga|gif|wav|aiff;
-                                           --profile..--keyint: HEVC / AV1, --audio-bitrate/--opus-app: WebM Opus;
+                                           --profile..--video-quality: HEVC / AV1, --keyint: H.264 / HEVC / AV1 / WebM;
+                                           --audio-bitrate/--opus-app: WebM Opus only (MP4 AAC targets 160 kbps per channel);
                                            --exr-compression none|rle|zips|zip|piz|pxr24|b44|b44a|dwaa|dwab
                                            (default zip; pxr24 on float, b44/b44a on half and dwaa/dwab are lossy),
                                            --exr-depth (default float): OpenEXR)
@@ -968,9 +969,14 @@ fn mcp_backend(args: &Args) -> Result<Backend, Failure> {
         let mut b = Backend::headless(session(args)?);
         {
             let mut read = read;
-            // `--autosave` sessions recover from their checkpoints (open_project latestPath), so
-            // they may read them.
-            if let (true, Some(root), Some(s)) = (args.flag("--autosave"), effectcraft_host::config_dir(), b.session()) {
+            // `--autosave` keeps its checkpoints in the write root when there is one (#4364),
+            // which the session may read already. Given only read roots it would have to write
+            // outside them, so that is refused. Without roots, it recovers from its checkpoints
+            // in the settings folder (open_project latestPath), so it may read them.
+            if args.flag("--autosave") && write.is_empty() && !read.is_empty() {
+                return usage_err("--autosave writes checkpoints: with --automation-read-root, give an --automation-write-root to keep them in");
+            }
+            if let (true, true, Some(root), Some(s)) = (args.flag("--autosave"), write.is_empty(), effectcraft_host::config_dir(), b.session()) {
                 let folder = effectcraft_automation::autosave_folder(&root, &s.prefs);
                 std::fs::create_dir_all(&folder).map_err(|e| Failure::Error(format!("MCP auto-save in {}: {e}", folder.display())))?;
                 read.push(folder);
