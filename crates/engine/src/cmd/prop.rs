@@ -5,14 +5,16 @@ use effectcraft_project::{GroupKind, ItemId, Layer, LayerId, MaskMode, Node, Pro
 use effectcraft_time::{FrameRate, Tick};
 use serde_json::{Value, json};
 
-use super::{CommandSpec, b_p, bad, comp_id, f_p, has_comp, has_keys, has_layers, layer_mut, layer_p, layers_p, merge_p, selected_leaf_props, str_p};
+use super::{
+    CommandSpec, b_p, bad, comp_id, f_p, has_comp, has_keys, has_layers, layer_mut, layer_p, layers_p, merge_p, selected_leaf_props, str_p, uint_of, uint_p,
+};
 use crate::{EngineError, KeyRef, Result, Session, VertexRef, cmd, query};
 
 /// Resolve `{layer, path}` (or `{layer, prop: uid}`) to (comp, layer, prop uid).
 pub(crate) fn prop_ref(s: &Session, p: &Value, cmd: &str) -> Result<(ItemId, LayerId, Uid)> {
     let (cid, lid) = layer_p(s, p, cmd)?;
     let layer = s.project.comp(cid).and_then(|c| c.layer(lid)).ok_or(EngineError::NoComp)?;
-    if let Some(u) = p.get("prop").and_then(Value::as_u64) {
+    if let Some(u) = uint_p(p, "prop")? {
         return layer.props.find(u).map(|pr| (cid, lid, pr.uid)).ok_or_else(|| {
             if layer.props.find_group(u).is_some() {
                 bad(cmd, format!("@{u} is a property group; use layer.tree (MCP: get_layer) to inspect its children, then select a leaf property"))
@@ -956,7 +958,7 @@ fn reset(s: &mut Session, p: &Value) -> Result<Value> {
 
 fn select_prop(s: &mut Session, p: &Value) -> Result<Value> {
     let (_, lid) = layer_p(s, p, "prop.select")?;
-    let uid = match p.get("prop").and_then(Value::as_u64) {
+    let uid = match uint_p(p, "prop")? {
         Some(u) => u,
         None => prop_ref(s, p, "prop.select")?.2,
     };
@@ -993,7 +995,7 @@ fn select_prop(s: &mut Session, p: &Value) -> Result<Value> {
 fn deselect_prop(s: &mut Session, params: &Value) -> Result<Value> {
     // Groups (masks, effects) are selected by uid too, so resolve the uid as prop.select does.
     let (_, lid) = layer_p(s, params, "prop.deselect")?;
-    let uid = match params.get("prop").and_then(Value::as_u64) {
+    let uid = match uint_p(params, "prop")? {
         Some(u) => u,
         None => prop_ref(s, params, "prop.deselect")?.2,
     };
@@ -1036,7 +1038,7 @@ fn named_keys(comp: &effectcraft_project::Comp, keys: &[Value], base: KeyTimeBas
         let l = super::resolve_layer(comp, lv).ok_or_else(|| bad(cmd, format!("no layer {lv}")))?;
         let ly = comp.layer(l).ok_or(EngineError::NoComp)?;
         let pr = match (k.get("prop"), k.get("path").and_then(Value::as_str)) {
-            (Some(Value::Number(n)), _) => n.as_u64().and_then(|u| ly.props.find(u)),
+            (Some(v @ Value::Number(_)), _) => uint_of(Some(v), "prop")?.and_then(|u| ly.props.find(u)),
             (Some(Value::String(path)), _) => ly.props.prop(path),
             (None, Some(path)) => ly.props.prop(path),
             _ => return Err(bad(cmd, format!("{k}: give `prop` (uid) or `path`"))),
@@ -1049,7 +1051,9 @@ fn named_keys(comp: &effectcraft_project::Comp, keys: &[Value], base: KeyTimeBas
                 if k.get("time").is_some() {
                     return Err(bad(cmd, format!("{k}: give `time` or `index`, not both")));
                 }
-                let i = index.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| bad(cmd, format!("{k}: `index` must be a 0-based key number")))?;
+                let i = uint_of(Some(index), "index")?
+                    .and_then(|i| usize::try_from(i).ok())
+                    .ok_or_else(|| bad(cmd, format!("{k}: `index` must be a 0-based key number")))?;
                 pr.keys.get(i).map(|key| key.time).ok_or_else(|| bad(cmd, format!("{k}: `{}` has no key {i}", pr.name)))?
             }
             None => {
@@ -1305,17 +1309,66 @@ pub(crate) fn key_gesture(
     }
 }
 
+fn key_groups(keys: &[KeyRef]) -> std::collections::BTreeMap<(LayerId, Uid), Vec<Tick>> {
+    let mut groups = std::collections::BTreeMap::<_, Vec<Tick>>::new();
+    for k in keys {
+        groups.entry((k.layer, k.prop)).or_default().push(k.time);
+    }
+    groups
+}
+
+/// Return the original time of the key that won each destination.
+fn move_property_keys(keys: &mut Vec<Keyframe>, moves: Vec<(Tick, Tick)>) -> std::collections::HashMap<Tick, Tick> {
+    let mut targets = std::collections::HashMap::with_capacity(moves.len());
+    // For a small selection, shifting a few slices costs less than hashing the entire track.
+    if moves.len() <= 16 {
+        let mut moved = Vec::with_capacity(moves.len());
+        for (old, new) in moves {
+            if let Some(i) = key_at(keys, old) {
+                let mut k = keys.remove(i);
+                k.time = new;
+                moved.push((old, k));
+            }
+        }
+        for (old, k) in moved {
+            targets.insert(k.time, old);
+            match keys.binary_search_by_key(&k.time, |x| x.time) {
+                Ok(j) => keys[j] = k,
+                Err(j) => keys.insert(j, k),
+            }
+        }
+        return targets;
+    }
+    // Each source moves once. Only real sources claim a destination, and the last
+    // one in selection order wins, even when the destination itself moves away.
+    let mut destinations = std::collections::HashMap::with_capacity(moves.len());
+    for (old, new) in moves {
+        if key_at(keys, old).is_some()
+            && let std::collections::hash_map::Entry::Vacant(entry) = destinations.entry(old)
+        {
+            entry.insert(new);
+            targets.insert(new, old);
+        }
+    }
+    keys.retain_mut(|k| {
+        let Some(&new) = destinations.get(&k.time) else { return !targets.contains_key(&k.time) };
+        if targets.get(&new) != Some(&k.time) {
+            return false;
+        }
+        k.time = new;
+        true
+    });
+    keys.sort_unstable_by_key(|k| k.time);
+    targets
+}
+
 /// Move keys `from` to the layer times `to` gives (from a key's layer and layer time). A key
 /// landing on another key of its property replaces it, roving keys follow their neighbours and
 /// keys of locked layers stay. Returns the keys' new references in `from`'s order: the selection
 /// keeps the order it was made in.
 pub(crate) fn move_key_refs(comp: &mut effectcraft_project::Comp, from: &[KeyRef], to: impl Fn(&Layer, Tick) -> Result<Tick>) -> Result<Vec<KeyRef>> {
-    let mut remapped: std::collections::HashMap<KeyRef, KeyRef> = Default::default();
-    let mut groups: std::collections::BTreeMap<(LayerId, Uid), Vec<Tick>> = Default::default();
-    for k in from {
-        groups.entry((k.layer, k.prop)).or_default().push(k.time);
-    }
-    for ((lid, uid), times) in groups {
+    let mut remapped = std::collections::HashMap::with_capacity(from.len());
+    for ((lid, uid), times) in key_groups(from) {
         let Some(l) = comp.layer_mut(lid) else { continue };
         let at = |time| KeyRef { layer: lid, prop: uid, time };
         if l.switches.locked {
@@ -1324,24 +1377,7 @@ pub(crate) fn move_key_refs(comp: &mut effectcraft_project::Comp, from: &[KeyRef
         }
         let moves: Vec<(Tick, Tick)> = times.iter().map(|t| Ok((*t, to(l, *t)?))).collect::<Result<_>>()?;
         let Some(pr) = l.props.find_mut(uid) else { continue };
-        // Take the moving keys out, then put them back at their new times.
-        let mut moved = vec![];
-        for (old, new) in &moves {
-            if let Some(i) = key_at(&pr.keys, *old) {
-                let mut k = pr.keys.remove(i);
-                k.time = *new;
-                moved.push((*old, k));
-            }
-        }
-        // Target time -> the key's time before the move.
-        let mut targets: std::collections::HashMap<Tick, Tick> = Default::default();
-        for (old, k) in moved {
-            targets.insert(k.time, old);
-            match pr.keys.binary_search_by(|x| x.time.cmp(&k.time)) {
-                Ok(j) => pr.keys[j] = k,
-                Err(j) => pr.keys.insert(j, k),
-            }
-        }
+        let targets = move_property_keys(&mut pr.keys, moves);
         // Resolve stored indices before roving keys change their times.
         let tracked: Vec<(Tick, usize)> = targets.into_iter().filter_map(|(t, old)| key_at(&pr.keys, t).map(|i| (old, i))).collect();
         effectcraft_keyframe::retime_roving(&mut pr.keys, pr.spatial);
@@ -1351,8 +1387,8 @@ pub(crate) fn move_key_refs(comp: &mut effectcraft_project::Comp, from: &[KeyRef
             }
         }
     }
-    let mut seen = std::collections::HashSet::new();
-    Ok(from.iter().filter_map(|k| remapped.get(k).copied()).filter(|k| seen.insert(*k)).collect())
+    // Destinations are unique. Consume each source once, at its first selection position.
+    Ok(from.iter().filter_map(|k| remapped.remove(k)).collect())
 }
 
 /// A move of `d` in comp time as the move of `l`'s layer times (through its stretch, reversed
@@ -1398,26 +1434,39 @@ fn delete_keys(s: &mut Session, p: &Value) -> Result<Value> {
     let time = s.time_of(cid);
     s.edit("Delete Keyframes", None, |proj, st| {
         let comp = proj.comp_mut(cid).ok_or(EngineError::NoComp)?;
-        let mut removed = 0usize;
-        let mut gone = std::collections::HashSet::new();
+        let mut gone = std::collections::HashSet::with_capacity(sel.len());
+        let mut locked = std::collections::HashSet::new();
         let mut changed = std::collections::BTreeSet::new();
-        for k in &sel {
-            // A layer locked after its keys were selected keeps them (the selection stays too).
-            if comp.layer(k.layer).is_some_and(|l| l.switches.locked) {
+        for ((layer, prop), times) in key_groups(&sel) {
+            let Some(index) = comp.layers.iter().position(|l| l.id == layer) else { continue };
+            if comp.layers[index].switches.locked {
+                locked.insert(layer);
                 continue;
             }
-            if let Some(pr) = comp.layer_mut(k.layer).and_then(|l| l.props.find_mut(k.prop))
-                && let Some(i) = key_at(&pr.keys, k.time)
-            {
-                if pr.keys.len() == 1 {
-                    pr.value = pr.keys[0].value.clone();
+            let Some(pr) = comp.layers[index].props.find_mut(prop) else { continue };
+            let at = |time| KeyRef { layer, prop, time };
+            let before = gone.len();
+            let mut last = None;
+            for time in times {
+                if let Some(i) = key_at(&pr.keys, time)
+                    && gone.insert(at(time))
+                {
+                    last = Some(i);
                 }
-                pr.keys.remove(i);
-                removed += 1;
-                gone.insert(*k);
-                if pr.match_id == "type" {
-                    changed.insert((k.layer, k.prop));
-                }
+            }
+            let Some(last) = last else { continue };
+            // When all keys go, the final distinct deletion in request order sets the static value.
+            let count = gone.len() - before;
+            if count == pr.keys.len() {
+                pr.value = pr.keys[last].value.clone();
+                pr.keys.clear();
+            } else if count == 1 {
+                pr.keys.remove(last);
+            } else {
+                pr.keys.retain(|k| !gone.contains(&at(k.time)));
+            }
+            if pr.match_id == "type" {
+                changed.insert((layer, prop));
             }
         }
         if by_name {
@@ -1429,14 +1478,14 @@ fn delete_keys(s: &mut Session, p: &Value) -> Result<Value> {
                 st.comp_selections.remove(&cid);
             }
         } else {
-            st.selected_keys.retain(|k| comp.layer(k.layer).is_some_and(|l| l.switches.locked));
+            st.selected_keys.retain(|k| locked.contains(&k.layer));
         }
         for (layer, prop) in changed {
             sync_polystar_property(proj, st, cid, layer, prop, time)?;
         }
         // The keys actually removed: a selected key that is gone (or listed twice) isn't counted,
         // so a caller can tell that a delete changed nothing.
-        Ok(json!(removed))
+        Ok(json!(gone.len()))
     })
 }
 
